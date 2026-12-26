@@ -1,6 +1,6 @@
 ---
 title: Weekly Dev Log 2026-W27
-published: False
+published: True
 description: Weekly learning log of iOS, web development, and cybersecurity — 2026-W27
 tags: beginners, devjournal, webdev, swift
 series:
