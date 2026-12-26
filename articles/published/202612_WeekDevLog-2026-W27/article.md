@@ -21,9 +21,9 @@ beginners, devjournal, webdev, swift , security
 
 - Work has been getting busier lately, leaving me with less time to work on my personal projects. Still, moments like these remind me how much I owe to the **support of the people around me** 🙂.
 
-- On the development side, I continued working on the **game-style note quiz** for my iOS music practice app, **ToneDrill**🎸. Rather than rushing into the next feature, I spent much of my time stepping through automated tests in Xcode and understanding how the implemented logic works, one piece at a time.
+- On the development side, I continued working on the **game-style note quiz** for my iOS music practice app, **ToneDrill**🎸. I spent much of my time stepping through automated tests in Xcode to understand the quiz's calculation logic, one function at a time.
 
-- I also used an **online Swift compiler** to run small code examples and explore how different inputs affect the results. Breaking down the implementation into smaller pieces made the code much easier to understand.
+- I also used an **online Swift compiler** to try out standard library functions while reading Apple's official documentation. It was really convenient to write small examples and check their results without opening Xcode.
 
 ---
 
@@ -31,23 +31,22 @@ beginners, devjournal, webdev, swift , security
 
 ### Reviewing the quiz calculation logic 🔍
 
-- Stepped through Swift Testing tests in Xcode and used LLDB commands such as `po` to inspect values during execution.
-- Reviewed how the quiz creates groups of four unique note names and avoids repeating the previous question at the beginning of a new group.
-- Checked how the number of answered questions, the score, and the accuracy percentage are calculated.
-- Traced how **Hard mode** tracks previously used fret positions for each note and resets them once all valid positions for that note have been used.
-- Revisited the relevant Swift APIs using Apple's official documentation.
+- Stepped through Swift Testing tests in Xcode and inspected intermediate values using LLDB commands such as `po`.
+- Reviewed how the quiz selects four unique note names and avoids repeating the previous question.
+- Checked how the score and accuracy are calculated.
+- Traced how **Hard mode** tracks used fret positions and resets them for each note when all valid positions have been used.
 
-### Running small Swift examples in the browser 💻
+### Learning Swift through small experiments 💻
 
-- Used browser-based Swift environments to isolate individual parts of the calculation logic and run them with different inputs.
-- Explored the input values and expected results used in parameterized tests, especially for score and accuracy calculations.
+- Reviewed Swift collection APIs, including `reduce(into:_:)`, `prefix(_:)`, `dropFirst()`, `Dictionary`, and `Set`, using Apple's official documentation.
+- Used an online Swift compiler to run small examples, change input values, and check the results of individual functions, including score calculations and collection operations.
 
-### Implementing the timed quiz logic ⏱️
+### Continuing implementation 🛠️
 
-- Implemented the core game state and timing logic, including answer feedback, pausing, and recovery from app interruptions.
-- Added automated tests for important timing and state-transition scenarios, and documented the remaining checks for my next Xcode review.
+- Implemented the core state and timing logic for the timed quiz, including answer feedback, pausing, and recovery from interruptions.
+- Added automated tests for timing and state transitions, and documented the remaining checks for the next Xcode review.
 
-**My progress this week:** I've made progress on both implementation and understanding the code behind the quiz. I'm gradually getting more comfortable reviewing the logic instead of just checking whether the tests pass! 🚀
+**My progress this week:** I made progress on the quiz implementation while developing a better understanding of the Swift functions used in its calculation logic. 🚀
 
 ---
 
@@ -55,12 +54,13 @@ beginners, devjournal, webdev, swift , security
 
 ## 🧩 Swift Learning
 
-### Building a collection with `reduce(into:_:)`
+### `reduce(into:_:)`
 
-The quiz creates a small group (a _mini-bag_) of four distinct note names from an already shuffled list. To remove duplicates while preserving the order of their first occurrence, it uses `reduce(into:_:)`.
+- Passes a mutable accumulator (`inout`) and each element to a closure, allowing the accumulator to be updated directly.
+- This can be used to remove duplicate elements while preserving the order in which they first appear.
 
 ```swift
-let notes = ["C", "C", "D", "E", "F", "G"]
+let notes = ["C", "C", "D", "E"]
 
 let uniqueNotes = notes.reduce(into: [String]()) { result, note in
     if !result.contains(note) {
@@ -68,142 +68,104 @@ let uniqueNotes = notes.reduce(into: [String]()) { result, note in
     }
 }
 
-print(uniqueNotes) // ["C", "D", "E", "F", "G"]
+print(uniqueNotes) // ["C", "D", "E"]
 ```
 
-- `reduce(into:_:)` initializes an accumulator with the supplied initial value and passes it to the closure as an `inout` parameter along with each element.
-- The closure modifies that accumulator directly. This is particularly useful for building copy-on-write collections such as arrays and dictionaries.
-- `contains(_:)` checks whether the note is already in the array, so only its first occurrence is appended.
+**Reference:** [reduce(into:\_:)](https://developer.apple.com/documentation/swift/array/reduce%28into%3A_%3A%29)
 
-### Understanding `ArraySlice` and collection indices
+### `ArraySlice` and Collection Indices
 
-Once the quiz has at least four unique notes, it takes the first four using `prefix(_:)`. If the first note is the same as the previous question, it swaps that note with a different one.
+- `prefix(_:)` returns a subsequence containing up to the specified number of elements. For an array, the returned type is `ArraySlice`.
+- `Array(...)` converts an `ArraySlice` into an array with zero-based indices, avoiding the need to retain the original array's entire storage through a long-lived slice.
+- `dropFirst()` preserves the original collection's indices. An index returned by `firstIndex(where:)` (the first matching index, or `nil`) can therefore be passed directly to `swapAt(_:_:)` on the original array.
 
 ```swift
-var bag = Array(uniqueNotes.prefix(4))
-let previousNote = "C"
+let candidates = ["C", "D", "E", "F", "G"]
+var notes = Array(candidates.prefix(4))
 
-if bag.first == previousNote,
-   let index = bag.dropFirst().firstIndex(where: {
-       $0 != previousNote
-   }) {
-    bag.swapAt(bag.startIndex, index)
+let remaining = notes.dropFirst()
+
+print(remaining.startIndex) // 1
+
+if let index = remaining.firstIndex(where: { $0 == "D" }) {
+    notes.swapAt(0, index)
 }
 
-print(bag) // ["D", "C", "E", "F"]
+print(notes) // ["D", "C", "E", "F"]
 ```
 
-- `prefix(_:)` returns a subsequence containing at most the specified number of initial elements. For an array, that subsequence is an `ArraySlice`, not an `Array`. The quiz checks that at least four distinct notes exist first; otherwise, it returns `nil`.
-- `Array(slice)` creates a separate array value with zero-based indices. This avoids keeping a long-lived slice that may retain the entire original array's storage.
-- `dropFirst()` returns a subsequence without the first element while preserving the remaining elements' original indices.
-- `firstIndex(where:)` returns the index of the first element satisfying the predicate, or `nil` if no element matches.
-- `swapAt(_:_:)` exchanges the elements at two valid indices of a mutable collection.
+In my quiz, the group contains exactly four distinct note names; fewer than four unique candidates cause the group generation to return `nil`.
 
-Here, the first element of `bag.dropFirst()` is at index `1`, not `0`. That is why the index returned by `firstIndex(where:)` can be passed directly to `bag.swapAt(_:_:)` without adding an offset.
+**References:** [prefix(\_:)](https://developer.apple.com/documentation/swift/collection/prefix%28_%3A%29) · [ArraySlice](https://developer.apple.com/documentation/swift/arrayslice) · [dropFirst(\_:)](https://developer.apple.com/documentation/swift/collection/dropfirst%28_%3A%29) · [firstIndex(where:)](https://developer.apple.com/documentation/swift/collection/firstindex%28where%3A%29) · [swapAt(_:_:)](https://developer.apple.com/documentation/swift/array/swapat%28_%3A_%3A%29)
 
-**References:** [reduce(into:\_:)](https://developer.apple.com/documentation/swift/array/reduce%28into%3A_%3A%29) · [prefix(\_:)](https://developer.apple.com/documentation/swift/collection/prefix%28_%3A%29) · [ArraySlice](https://developer.apple.com/documentation/swift/arrayslice) · [dropFirst(\_:)](https://developer.apple.com/documentation/swift/collection/dropfirst%28_%3A%29) · [firstIndex(where:)](https://developer.apple.com/documentation/swift/collection/firstindex%28where%3A%29) · [swapAt(_:_:)](https://developer.apple.com/documentation/swift/array/swapat%28_%3A_%3A%29)
+### `max(_:_:)` and `rounded()`
 
-### Calculating scores with `max(_:_:)` and `rounded()`
-
-The quiz calculates the score and accuracy from the number of correct and incorrect answers.
+- `max(_:_:)` returns the larger of two values. It can be used to prevent a score from becoming negative.
+- `rounded()` rounds a floating-point value to the nearest integral value by default, with halfway cases rounded away from zero.
+- `Int(...)` converts the rounded floating-point value to an integer.
 
 ```swift
-let correct = 16
-let wrong = 2
-let answered = correct + wrong
-
-let score = max(0, correct * 100 - wrong * 25)
-let accuracy = answered > 0
-    ? Int((Double(correct) / Double(answered) * 100).rounded())
-    : 0
-
-print(score)    // 1550
-print(accuracy) // 89
+print(max(0, -25))             // 0
+print((88.89).rounded())      // 89.0
+print(Int((88.89).rounded())) // 89
 ```
 
-- `max(_:_:)` returns the larger of two comparable values. Using `max(0, calculatedScore)` prevents the score from becoming negative.
-- Converting the counts to `Double` before division preserves the fractional part of the accuracy calculation.
-- `rounded()` uses `.toNearestOrAwayFromZero` by default. It rounds to the nearest integral value, with halfway cases rounded away from zero. The result is still a floating-point value.
-- `Int(...)` converts that rounded value to an integer. A check for zero answered questions also prevents division by zero.
-
-For example, 16 correct answers out of 18 gives approximately 88.89%, which becomes 89% after rounding.
+In the quiz's accuracy calculation, the counts are converted to `Double` before division, and zero answered questions are handled before calculating the percentage.
 
 **References:** [max(_:_:)](https://developer.apple.com/documentation/swift/max%28_%3A_%3A%29) · [rounded(\_:)](https://developer.apple.com/documentation/swift/floatingpoint/rounded%28_%3A%29) · [FloatingPointRoundingRule.toNearestOrAwayFromZero](https://developer.apple.com/documentation/swift/floatingpointroundingrule/tonearestorawayfromzero)
 
-### Combining `Dictionary` and `Set` to track unique positions
+### `Dictionary` and `Set`
 
-In Hard mode, the quiz records correct fret positions separately for each note name. The following is a simplified example using a string to represent each position.
+- A dictionary's default subscript provides a default value when a key does not exist. Mutating a value-type collection through this subscript writes the updated value back into the dictionary.
+- `Set.insert(_:)` inserts an element only if an equal element is not already present. Elements in a `Set` must conform to `Hashable`.
 
 ```swift
-var usedPositions: [String: Set<String>] = [:]
+var positions: [String: Set<Int>] = [:]
 
-usedPositions["C", default: []].insert("5-3")
-usedPositions["C", default: []].insert("5-3")
-usedPositions["D", default: []].insert("5-5")
+positions["C", default: []].insert(3)
+positions["C", default: []].insert(3)
+positions["D", default: []].insert(5)
 
-print(usedPositions["C"] ?? []) // ["5-3"]
+print(positions["C"] ?? []) // [3]
+print(positions["D"] ?? []) // [5]
 ```
 
-- A dictionary's `[key, default: value]` subscript provides a default value when the key is missing. Mutating the returned value-type collection through the subscript writes the updated value back into the dictionary.
-- `Set.insert(_:)` adds an element only if an equal element is not already present. A set's elements must conform to `Hashable`.
-- In my app, the actual element type is `FretPosition`, which conforms to `Hashable`. Its synthesized equality and hashing use its stored properties: the string number, fret number, and note name.
+In my app, I use a `Set<FretPosition>` for each note name. The `FretPosition` type conforms to `Hashable`, with synthesized equality and hashing based on its stored properties.
 
-This allows each note to maintain its own set of used positions without recording the same position twice.
+**References:** [Dictionary default subscript](https://developer.apple.com/documentation/swift/dictionary/subscript%28_%3Adefault%3A%29) · [Set.insert(\_:)](https://developer.apple.com/documentation/swift/set/insert%28_%3A%29-nads) · [Hashable](https://developer.apple.com/documentation/swift/hashable)
 
-### Filtering unused positions and resetting the cycle
+### Filtering and Checking Collections
 
-To find the remaining valid answers, the quiz uses `filter(_:)` with `!usedPositions.contains(position)`. This keeps only positions that have not yet been used.
-
-When preparing the next question for the same note, the quiz checks whether all its currently valid positions are already recorded. The following simplified example shows the reset logic using an in-place update. The actual calculator returns an updated value instead.
+- `filter(_:)` returns elements that satisfy a specified condition, while `contains(_:)` checks whether a collection contains a particular element.
+- `guard !collection.isEmpty` allows execution to continue only when the collection is not empty.
+- `isSubset(of:)` checks whether every element of one set is contained in another set.
+- `removeValue(forKey:)` removes a specified key and its associated value from a dictionary.
 
 ```swift
-func resetIfNeeded(
-    for note: String,
-    correctPositions: [String],
-    usedPositions: inout [String: Set<String>]
-) {
-    guard !correctPositions.isEmpty else { return }
+let correctPositions = [1, 3, 5]
+let usedPositions: Set<Int> = [1, 3]
 
-    let correctSet = Set(correctPositions)
-    let used = usedPositions[note, default: []]
-
-    guard correctSet.isSubset(of: used) else { return }
-
-    usedPositions.removeValue(forKey: note)
+let unusedPositions = correctPositions.filter {
+    !usedPositions.contains($0)
 }
+
+print(unusedPositions) // [5]
+
+print(Set(correctPositions).isSubset(of: usedPositions))
+// false
 ```
 
-- `filter(_:)` produces the elements that satisfy a Boolean predicate. For a `Set`, `contains(_:)` checks whether a given element is present.
-- `guard` allows execution to continue past the statement only when its condition is true. Since `!` negates the Boolean value, `!correctPositions.isEmpty` is false for an empty array and triggers the early return.
-- `Set(correctPositions)` converts the valid positions into a set.
-- `isSubset(of:)` checks whether every element of the first set exists in the second set. The second set may contain additional elements.
-- `removeValue(forKey:)` removes both the specified dictionary key and its associated value, leaving other entries intact.
+I used these features to identify unused fret positions and reset the history for a note once all its valid positions had been used.
 
-If only some positions have been used, the existing history is preserved. Once every valid position has been used, the quiz clears only that note's history when preparing its next question.
+**References:** [Set.isSubset(of:)](https://developer.apple.com/documentation/swift/set/issubset%28of%3A%29-1d7pp) · [Dictionary.removeValue(forKey:)](https://developer.apple.com/documentation/swift/dictionary/removevalue%28forkey%3A%29) · [Swift — Control Flow](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/controlflow/)
 
-**References:** [Dictionary default subscript](https://developer.apple.com/documentation/swift/dictionary/subscript%28_%3Adefault%3A%29) · [Set.insert(\_:)](https://developer.apple.com/documentation/swift/set/insert%28_%3A%29-nads) · [Hashable](https://developer.apple.com/documentation/swift/hashable) · [Set.isSubset(of:)](https://developer.apple.com/documentation/swift/set/issubset%28of%3A%29-1d7pp) · [Dictionary.removeValue(forKey:)](https://developer.apple.com/documentation/swift/dictionary/removevalue%28forkey%3A%29) · [Swift — Control Flow](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/controlflow/)
+## 💻 Learning Swift with an Online Compiler
 
-## 🧪 Understanding Code Through Tests and Small Experiments
+This week, I found online Swift compilers particularly useful for learning Swift standard library functions.
 
-### A passing test is not the same as understanding the code
+While reading the official documentation, I could write and run small code examples, try different inputs, and immediately check the results without opening Xcode.
 
-By stepping through individual tests with Xcode and inspecting values with LLDB, I could see how each function processed its inputs and why the results matched the expected values.
-
-I also ran smaller examples in an online Swift compiler to understand the logic behind **parameterized tests**. Swift Testing can run the same test with different arguments, making it possible to check multiple input and expected-output combinations without writing a separate test for each case.
-
-A browser-based compiler is useful for experimenting with pure Swift logic without opening Xcode. However, its Swift version and compilation target are not enough to guarantee that Apple-specific frameworks or Swift Testing are available. I still need Xcode to review the actual iOS implementation and its tests.
-
-**My takeaway:** Combining automated tests, step-by-step debugging, and small experiments helps me understand not only **whether the code works, but why it works**.
-
-**Reference:** [Implementing parameterized tests — Apple](https://developer.apple.com/documentation/testing/parameterizedtesting)
-
-## ⏱️ Keeping Quiz Timing Consistent
-
-The timed quiz calculates the remaining time from a stored deadline rather than simply subtracting one second on every timer callback. When a refresh is delayed, the displayed time can still be recalculated from the current time and the deadline.
-
-When pausing, the implementation saves the remaining game and feedback durations, then creates new deadlines when resuming. It also distinguishes between a temporary `inactive` state and a transition to the `background`, so an interrupted game can recover according to the situation.
-
-**My takeaway:** Timer callbacks can be delayed, so calculating the remaining duration from a deadline is more reliable than counting callbacks. Separating interruption states also makes the intended recovery behavior clearer and easier to test.
+**My takeaway:** Online Swift compilers are convenient tools for experimenting with Swift functions and understanding how they work.
 
 ---
 
